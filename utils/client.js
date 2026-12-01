@@ -123,6 +123,13 @@ export class ChaiteClient {
         getSelfId: () => botUin || 0,
         sendGroupMsg: async (_gid, msg) => replies.push(msg),
         sendPrivateMsg: async (_uid, msg) => replies.push(msg),
+        replyMessage: async (_gid, messageId, text) => {
+          const segs = [{ type: 'reply', data: { id: String(messageId) } }, { type: 'text', data: { text: String(text) } }]
+          if (e.group && typeof e.group.sendMsg === 'function') {
+            return e.group.sendMsg(segs)
+          }
+          replies.push(segs)
+        },
         setReaction: async (messageId, emojiId, set = true) => {
           const eid = String(emojiId)
           const seq = e.seq ?? messageId ?? e.message_id
@@ -171,6 +178,7 @@ export class ChaiteClient {
         reply: async (msg) => {
           replies.push(msg)
         },
+        replyTo: async (messageId, text) => virtualAdapter.replyMessage(e.group_id, messageId, text),
         react: async (emojiId, messageId, set = true) => {
           await virtualAdapter.setReaction(messageId ?? e.message_id, emojiId, set)
           return true
