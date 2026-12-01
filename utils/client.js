@@ -123,6 +123,26 @@ export class ChaiteClient {
         getSelfId: () => botUin || 0,
         sendGroupMsg: async (_gid, msg) => replies.push(msg),
         sendPrivateMsg: async (_uid, msg) => replies.push(msg),
+        setReaction: async (messageId, emojiId, set = true) => {
+          const eid = String(emojiId)
+          const seq = e.seq ?? messageId ?? e.message_id
+          // 1. ICQQ 原生群消息表情回应
+          if (e.group && typeof e.group.setReaction === 'function') {
+            return e.group.setReaction(seq, eid)
+          }
+          // 2. TRSS-Yunzai / OneBot 适配接口
+          if (e.group && typeof e.group.setEmojiLike === 'function') {
+            return e.group.setEmojiLike(messageId ?? e.message_id, eid, set)
+          }
+          if (e.bot && typeof e.bot.sendApi === 'function') {
+            return e.bot.sendApi('set_msg_emoji_like', {
+              message_id: Number(messageId ?? e.message_id),
+              emoji_id: eid,
+              set: set !== false,
+            })
+          }
+          throw new Error('当前云崽协议端不支持贴表情回应')
+        },
       }
 
       const chaiteEvent = {
@@ -150,6 +170,10 @@ export class ChaiteClient {
         // handleMessage 及其错误分支通过 event.reply 发送回复，必须收集到 replies
         reply: async (msg) => {
           replies.push(msg)
+        },
+        react: async (emojiId, messageId, set = true) => {
+          await virtualAdapter.setReaction(messageId ?? e.message_id, emojiId, set)
+          return true
         },
       }
 
